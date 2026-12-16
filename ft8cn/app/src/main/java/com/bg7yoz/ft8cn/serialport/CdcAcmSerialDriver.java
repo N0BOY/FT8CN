@@ -347,6 +347,9 @@ public class CdcAcmSerialDriver implements UsbSerialDriver {
         supportedDevices.put(UsbId.VENDOR_QINHENG, new int[]{
                 UsbId.XIEGU_X6100,//协谷X6100
         });
+        supportedDevices.put(UsbId.VENDOR_AIOC, new int[]{
+                UsbId.AIOC_CDC,
+        });
         return supportedDevices;
     }
 

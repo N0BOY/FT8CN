@@ -40,4 +40,5 @@
     <usb-device vendor-id="0x0c26"  /> <!-- icom  -->
     <usb-device vendor-id="6790" product-id="21970" /> <!-- 0x7523: CH343CDC  xiegu-->
     <usb-device vendor-id="1155" product-id="61441" /> <!-- 0x0483 / 0xF001: WOLF ST CDC-->
+    <usb-device vendor-id="4617" product-id="29576" /> <!-- 0x1209 / 0x7388: AIOC Ham Radio All-in-one-Cable -->
 </resources>
