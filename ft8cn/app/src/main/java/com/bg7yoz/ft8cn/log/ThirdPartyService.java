@@ -15,6 +15,8 @@ import java.io.OutputStream;
 import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 
 enum ServiceType{
@@ -43,17 +45,13 @@ public class ThirdPartyService {
                     , qslRecord.getMode()));
         }
 
-        if (String.valueOf(qslRecord.getSendReport()) != null) {
-            logStr.append(String.format("<rst_sent:%d>%s "
-                    , String.valueOf(qslRecord.getSendReport()).length()
-                    , String.valueOf(qslRecord.getSendReport())));
-        }
+        logStr.append(String.format("<rst_sent:%d>%s "
+                , String.valueOf(qslRecord.getSendReport()).length()
+                , String.valueOf(qslRecord.getSendReport())));
 
-        if (String.valueOf(qslRecord.getReceivedReport()) != null) {
-            logStr.append(String.format("<rst_rcvd:%d>%s "
-                    , String.valueOf(qslRecord.getReceivedReport()).length()
-                    , String.valueOf(qslRecord.getReceivedReport())));
-        }
+        logStr.append(String.format("<rst_rcvd:%d>%s "
+                , String.valueOf(qslRecord.getReceivedReport()).length()
+                , String.valueOf(qslRecord.getReceivedReport())));
 
         if (qslRecord.getQso_date() != null) {
             logStr.append(String.format("<qso_date:%d>%s "
@@ -84,18 +82,16 @@ public class ThirdPartyService {
                     , qslRecord.getTime_off()));
         }
 
-        if (String.valueOf(qslRecord.getBandFreq()) != null) {
-            String freq = "";
-            Log.d(TAG,String.valueOf(qslRecord.getBandFreq()));
-            if (serv == ServiceType.Cloudlog || serv == ServiceType.QRZ){
-                double i = (double)qslRecord.getBandFreq() / 1000000;
-                freq = String.valueOf(i);
-            }
-
-            logStr.append(String.format("<freq:%d>%s "
-                    , freq.length()
-                    , freq));
+        String freq = "";
+        Log.d(TAG, String.valueOf(qslRecord.getBandFreq()));
+        if (serv == ServiceType.Cloudlog || serv == ServiceType.QRZ) {
+            double i = (double) qslRecord.getBandFreq() / 1000000;
+            freq = String.valueOf(i);
         }
+
+        logStr.append(String.format("<freq:%d>%s "
+                , freq.length()
+                , freq));
 
         if (qslRecord.getMyCallsign() != null) {
             logStr.append(String.format("<station_callsign:%d>%s "
@@ -109,7 +105,7 @@ public class ThirdPartyService {
                     , qslRecord.getMyMaidenGrid()));
         }
 
-        String comment = qslRecord.getComment();
+        String comment = qslRecord.getComment() != null ? qslRecord.getComment() : "";
 
         //<comment:15>Distance: 99 km <eor>
         //在写库的时候，一定要加" km"
@@ -126,11 +122,6 @@ public class ThirdPartyService {
         if (!address.endsWith("/")){
             address+="/";
         }
-        HashMap<String,String> json = new HashMap<>();
-        json.put("key", GeneralVariables.getCloudlogServerApiKey());
-        json.put("station_profile_id", GeneralVariables.getCloudlogStationID());
-        json.put("type","adif");
-        json.put("string", logStr);
 
         JSONStringer js = new JSONStringer();
         try {
@@ -153,11 +144,8 @@ public class ThirdPartyService {
             String url = address + "api/auth/"+ apiKey;
             Log.d(TAG, "URL: "+url);
             String result = sendGetRequest(url);
-            Log.d(TAG, result);
-            if (!result.equals("<auth><status>Valid</status><rights>rw</rights></auth>")){
-                return false;
-            }
-            return true;
+            Log.d(TAG, String.valueOf(result));
+            return "<auth><status>Valid</status><rights>rw</rights></auth>".equals(result);
         }catch (Exception e){
             Log.d(TAG, e.toString());
             return false;
@@ -167,8 +155,11 @@ public class ThirdPartyService {
     public static boolean CheckQRZConnection(){
         String apiKey = GeneralVariables.getQrzApiKey();
         try{
-            String url = "https://logbook.qrz.com/api?KEY="+apiKey+"&ACTION=STATUS";
+            String url = "https://logbook.qrz.com/api?KEY=" + URLEncoder.encode(apiKey, StandardCharsets.UTF_8.name()) + "&ACTION=STATUS";
             String result = sendGetRequest(url);
+            if (result == null) {
+                return false;
+            }
             HashMap<String,String> status = new HashMap<>();
             for (String s : result.split("&")) {
                 String[] split = s.split("=");
@@ -177,10 +168,7 @@ public class ThirdPartyService {
                 }
             }
             Log.d(TAG, status.toString());
-            if (!status.get("RESULT").equals("OK")){
-                return false;
-            }
-            return true;
+            return "OK".equals(status.get("RESULT"));
         }catch (Exception e){
             Log.d(TAG, e.toString());
             return false;
@@ -194,9 +182,10 @@ public class ThirdPartyService {
         String apikey = GeneralVariables.getQrzApiKey();
         HashMap<String,String> json = new HashMap<>();
 
-        String url = String.format("https://logbook.qrz.com/api/KEY=%s&ACTION=INSERT&ADIF=%s",apikey,logStr);
-
         try {
+            String encodedKey = URLEncoder.encode(apikey, StandardCharsets.UTF_8.name());
+            String encodedAdif = URLEncoder.encode(logStr, StandardCharsets.UTF_8.name());
+            String url = String.format("https://logbook.qrz.com/api?KEY=%s&ACTION=INSERT&ADIF=%s", encodedKey, encodedAdif);
             String result = sendGetRequest(url);
             Log.d(TAG,"Updated to QRZ successfully. result:" + result);
         }catch (Exception k){
@@ -211,6 +200,9 @@ public class ThirdPartyService {
         try {
             URL urlObj = new URL(url);
             conn = (HttpURLConnection) urlObj.openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setDoOutput(true);
 
             // 设置请求方法为POST
             conn.setRequestMethod("POST");
@@ -218,15 +210,16 @@ public class ThirdPartyService {
             conn.setRequestProperty("Content-Type", "application/json");
 
             // 获取OutputStream，将请求的数据写入流中
-            OutputStream os = conn.getOutputStream();
-            os.write(json.getBytes());
-            os.flush();
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(json.getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            }
 
             // 获取服务器的响应结果
             int responseCode = conn.getResponseCode();
             // cloudlog使用HTTP_CREATED作为创建记录成功的响应
             if (responseCode == HttpURLConnection.HTTP_OK || responseCode==HttpURLConnection.HTTP_CREATED) {
-                reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
                 StringBuilder response = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -235,11 +228,11 @@ public class ThirdPartyService {
                 return response.toString();
             }
         } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
             if (reader != null) {
                 reader.close();
+            }
+            if (conn != null) {
+                conn.disconnect();
             }
         }
 
@@ -252,16 +245,16 @@ public class ThirdPartyService {
         try {
             URL urlObj = new URL(url);
             conn = (HttpURLConnection) urlObj.openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
 
-            // 设置请求方法为POST
             conn.setRequestMethod("GET");
-            // 设置请求的头部信息
             conn.setRequestProperty("Content-Type", "application/json");
 
             // 获取服务器的响应结果
             int responseCode = conn.getResponseCode();
             if (responseCode == HttpURLConnection.HTTP_OK) {
-                reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
                 StringBuilder response = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) {
@@ -270,11 +263,11 @@ public class ThirdPartyService {
                 return response.toString();
             }
         } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
             if (reader != null) {
                 reader.close();
+            }
+            if (conn != null) {
+                conn.disconnect();
             }
         }
         return null;

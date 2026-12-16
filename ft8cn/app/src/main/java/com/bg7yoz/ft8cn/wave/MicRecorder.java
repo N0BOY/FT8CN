@@ -35,13 +35,39 @@ public class MicRecorder {
     public MicRecorder(){
         //计算最小缓冲区
         bufferSize = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat);
-//        audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRateInHz
-        audioRecord = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, sampleRateInHz
-                , channelConfig, audioFormat, bufferSize);//创建AudioRecorder对象
+        if (bufferSize <= 0) {
+            bufferSize = sampleRateInHz; // fallback 1s buffer
+        }
+        try {
+            audioRecord = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, sampleRateInHz
+                    , channelConfig, audioFormat, bufferSize);//创建AudioRecorder对象
+        } catch (Exception e) {
+            Log.e(TAG, "MicRecorder init failed: " + e.getMessage());
+            audioRecord = null;
+        }
     }
 
+    @SuppressLint("MissingPermission")
     public void start(){
         if (isRunning) return;
+        if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+            int minBuf = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat);
+            if (minBuf > 0) {
+                bufferSize = minBuf;
+            }
+            try {
+                audioRecord = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, sampleRateInHz
+                        , channelConfig, audioFormat, bufferSize);
+            } catch (Exception e) {
+                Log.e(TAG, "start: AudioRecord init failed: " + e.getMessage());
+                return;
+            }
+            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+                audioRecord.release();
+                audioRecord = null;
+                return;
+            }
+        }
 
         float[] buffer = new float[bufferSize];
         try {
@@ -50,6 +76,7 @@ public class MicRecorder {
             ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
                     R.string.recorder_cannot_record),e.getMessage()));
             Log.d(TAG, "startRecord: "+e.getMessage() );
+            return;
         }
 
         isRunning = true;
@@ -59,21 +86,21 @@ public class MicRecorder {
             public void run() {
                 while (isRunning) {
                     //判断是否处于录音状态，state!=3，说明没有处于录音的状态
-                    if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                    if (audioRecord == null || audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                         isRunning = false;
-                        Log.d(TAG, String.format("录音失败，状态码：%d", audioRecord.getRecordingState()));
+                        Log.d(TAG, "录音失败或已停止");
                         break;
                     }
 
                     //读录音的数据
                     int bufferReadResult = audioRecord.read(buffer, 0, bufferSize,AudioRecord.READ_BLOCKING);
 
-                    if (onDataListener!=null){
+                    if (bufferReadResult > 0 && onDataListener!=null){
                         onDataListener.onDataReceived(buffer,bufferReadResult);
                     }
                 }
                 try {
-                    if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    if (audioRecord != null && audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
                         audioRecord.stop();//停止录音
                     }
                 }catch (Exception e){
@@ -90,6 +117,20 @@ public class MicRecorder {
      */
     public void stopRecord() {
         isRunning = false;
+    }
+
+    public void release() {
+        isRunning = false;
+        if (audioRecord != null) {
+            try {
+                if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    audioRecord.stop();
+                }
+            } catch (Exception ignored) {
+            }
+            audioRecord.release();
+            audioRecord = null;
+        }
     }
 
     public OnDataListener getOnDataListener() {
