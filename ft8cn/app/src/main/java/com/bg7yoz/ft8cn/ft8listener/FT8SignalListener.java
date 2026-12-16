@@ -22,6 +22,8 @@ import com.bg7yoz.ft8cn.wave.WaveFileReader;
 import com.bg7yoz.ft8cn.wave.WaveFileWriter;
 
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class FT8SignalListener {
     private static final String TAG = "FT8SignalListener";
@@ -30,14 +32,14 @@ public class FT8SignalListener {
     private final OnFt8Listen onFt8Listen;//当开始监听，解码结束后触发的事件
     //private long band;
     public MutableLiveData<Long> decodeTimeSec = new MutableLiveData<>();//解码的时长
-    public long timeSec=0;//解码的时长
+    public volatile long timeSec=0;//解码的时长
 
     private OnWaveDataListener onWaveDataListener;
 
 
     private DatabaseOpr db;
 
-    private final A91List a91List = new A91List();//a91列表
+    private final ExecutorService decodeExecutor = Executors.newSingleThreadExecutor();
 
 
     static {
@@ -118,7 +120,7 @@ public class FT8SignalListener {
 //        int data[][] = reader.getData();
         //----------------------------------------------------------
 
-        new Thread(new Runnable() {
+        decodeExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 long time = System.currentTimeMillis();
@@ -126,21 +128,17 @@ public class FT8SignalListener {
                     onFt8Listen.beforeListen(utc);
                 }
 
-//                float[] tempData = ints2floats(data);
-
+                A91List a91List = new A91List();
 
                 ///读入音频数据，并做预处理
                 //其实这种方式要注意一个问题，在一个周期之内，必须解码完毕，否则新的解码又要开始了
                 long ft8Decoder = InitDecoder(utc, FT8Common.SAMPLE_RATE
                         , voiceData.length, true);
-//                        , tempData.length, true);
                 DecoderMonitorPressFloat(voiceData, ft8Decoder);//读入音频数据
-//                DecoderMonitorPressFloat(tempData, ft8Decoder);//读入音频数据
 
 
                 ArrayList<Ft8Message> allMsg = new ArrayList<>();
-//                ArrayList<Ft8Message> msgs = runDecode(utc, voiceData,false);
-                ArrayList<Ft8Message> msgs = runDecode(ft8Decoder, utc, false);
+                ArrayList<Ft8Message> msgs = runDecode(ft8Decoder, utc, false, a91List);
                 addMsgToList(allMsg, msgs);
                 timeSec = System.currentTimeMillis() - time;
                 decodeTimeSec.postValue(timeSec);//解码耗时
@@ -150,8 +148,7 @@ public class FT8SignalListener {
 
 
                 if (GeneralVariables.deepDecodeMode) {//进入深度解码模式
-                    //float[] newSignal=tempData;
-                    msgs = runDecode(ft8Decoder, utc, true);
+                    msgs = runDecode(ft8Decoder, utc, true, a91List);
                     addMsgToList(allMsg, msgs);
                     timeSec = System.currentTimeMillis() - time;
                     decodeTimeSec.postValue(timeSec);//解码耗时
@@ -165,7 +162,7 @@ public class FT8SignalListener {
                         ReBuildSignal.subtractSignal(ft8Decoder, a91List);
 
                         //再做一次解码
-                        msgs = runDecode(ft8Decoder, utc, true);
+                        msgs = runDecode(ft8Decoder, utc, true, a91List);
                         addMsgToList(allMsg, msgs);
                         timeSec = System.currentTimeMillis() - time;
                         decodeTimeSec.postValue(timeSec);//解码耗时
@@ -176,17 +173,16 @@ public class FT8SignalListener {
                     } while (msgs.size() > 0 );
 
                 }
-                //移到finalize() 方法中调用了
                 DeleteDecoder(ft8Decoder);
 
                 Log.d(TAG, String.format("解码耗时:%d毫秒", System.currentTimeMillis() - time));
 
             }
-        }).start();
+        });
     }
 
 
-    private ArrayList<Ft8Message> runDecode(long ft8Decoder, long utc, boolean isDeep) {
+    private ArrayList<Ft8Message> runDecode(long ft8Decoder, long utc, boolean isDeep, A91List a91List) {
         ArrayList<Ft8Message> ft8Messages = new ArrayList<>();
         Ft8Message ft8Message = new Ft8Message(FT8Common.FT8_MODE);
 

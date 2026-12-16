@@ -40,6 +40,10 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.os.ConfigurationCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.Observer;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
@@ -123,18 +127,25 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         GeneralVariables.getInstance().setMainContext(getApplicationContext());
 
-        //判断是不是简体中文
-        GeneralVariables.isTraditionalChinese =
-                getResources().getConfiguration().locale.getDisplayCountry().equals("中國");
-
-        //确定是不是中国、香港、澳门、台湾
-        GeneralVariables.isChina = (getResources().getConfiguration().locale
-                .getLanguage().toUpperCase().startsWith("ZH"));
+        java.util.Locale currentLocale = ConfigurationCompat.getLocales(getResources().getConfiguration()).get(0);
+        if (currentLocale != null) {
+            String country = currentLocale.getCountry();
+            GeneralVariables.isTraditionalChinese = "TW".equalsIgnoreCase(country)
+                    || "HK".equalsIgnoreCase(country)
+                    || "MO".equalsIgnoreCase(country);
+            GeneralVariables.isChina = currentLocale.getLanguage().toUpperCase(java.util.Locale.ROOT).startsWith("ZH");
+        }
 
         mainViewModel = MainViewModel.getInstance(this);
         binding = MainActivityBinding.inflate(getLayoutInflater());
         binding.initDataLayout.setVisibility(View.VISIBLE);//显示LOG页面
         setContentView(binding.getRoot());
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.container, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(insets.left, 0, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
 
 
         ToastMessage.getInstance();
@@ -207,7 +218,7 @@ public class MainActivity extends AppCompatActivity {
 
         NavigationUI.setupWithNavController(binding.navView, navController);
         //此处增加回调是因为当APP主动navigation后，无法回到解码的界面
-        binding.navView.setOnNavigationItemSelectedListener(new BottomNavigationView.OnNavigationItemSelectedListener() {
+        binding.navView.setOnItemSelectedListener(new BottomNavigationView.OnItemSelectedListener() {
             @Override
             public boolean onNavigationItemSelected(@NonNull MenuItem item) {
                 //Log.e(TAG, "onNavigationItemSelected: "+item.toString() );
@@ -724,15 +735,9 @@ public class MainActivity extends AppCompatActivity {
         intentFilter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
         intentFilter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         intentFilter.addAction(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED);
-        intentFilter.addAction(AudioManager.EXTRA_SCO_AUDIO_PREVIOUS_STATE);
         intentFilter.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
-        intentFilter.addAction(AudioManager.EXTRA_SCO_AUDIO_STATE);
         intentFilter.addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED);
-        intentFilter.addAction(BluetoothAdapter.EXTRA_CONNECTION_STATE);
-        intentFilter.addAction(BluetoothAdapter.EXTRA_STATE);
-        intentFilter.addAction("android.bluetooth.BluetoothAdapter.STATE_OFF");
-        intentFilter.addAction("android.bluetooth.BluetoothAdapter.STATE_ON");
-        registerReceiver(mReceive, intentFilter);
+        ContextCompat.registerReceiver(this, mReceive, intentFilter, ContextCompat.RECEIVER_EXPORTED);
     }
 
     /**

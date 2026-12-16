@@ -8,26 +8,23 @@ plugins {
 def currentTime = getCurrentTime()
 
 static def getCurrentTime() {
-    DateFormat df = new SimpleDateFormat("yyyy-MM-dd")
-    return df.format(Calendar.getInstance(Locale.CHINA).getTime())
+    DateFormat df = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+    df.setTimeZone(TimeZone.getTimeZone("UTC"))
+    return df.format(Calendar.getInstance(TimeZone.getTimeZone("UTC")).getTime())
 }
 
 
 android {
 
-    compileSdk 33
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.bg7yoz.ft8cn"
         minSdk 23
-        targetSdk 33
+        targetSdk 35
         versionCode 1
         versionName '0.93'
 
-
-        dataBinding{
-            enabled true
-        }
 
         externalNativeBuild {
             cmake {
@@ -35,7 +32,11 @@ android {
 
             }
         }
-        signingConfig signingConfigs.debug
+    }
+
+    buildFeatures {
+        dataBinding true
+        buildConfig true
     }
 
     buildTypes {
@@ -44,7 +45,8 @@ android {
             buildConfigField("String", "apkBuildTime", "\"${currentTime}\"")
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             buildConfigField("String", "apkBuildTime", "\"${currentTime}\"")
 
@@ -70,18 +72,17 @@ android {
 }
 
 dependencies {
-
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.8.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.lifecycle:lifecycle-livedata:2.5.1'
     implementation 'androidx.lifecycle:lifecycle-viewmodel:2.5.1'
-    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.navigation:navigation-fragment:2.5.3'
     implementation 'androidx.navigation:navigation-ui:2.5.3'
     implementation 'com.google.android.gms:play-services-maps:18.1.0'
 
-    implementation 'com.google.guava:guava:31.1-jre'//用于HashTable（多key的HashMap）
+    implementation 'com.google.guava:guava:33.3.1-android'//用于HashTable（多key的HashMap）
 
 
 

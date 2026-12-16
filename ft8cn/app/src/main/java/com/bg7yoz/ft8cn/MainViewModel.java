@@ -26,10 +26,12 @@ import static com.bg7yoz.ft8cn.GeneralVariables.getStringFromResource;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.media.AudioManager;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.lifecycle.MutableLiveData;
@@ -136,7 +138,6 @@ public class MainViewModel extends ViewModel {
 
     private final ExecutorService getQTHThreadPool = Executors.newCachedThreadPool();
     private final ExecutorService sendWaveDataThreadPool = Executors.newCachedThreadPool();
-    private final GetQTHRunnable getQTHRunnable = new GetQTHRunnable(this);
     private final SendWaveDataRunnable sendWaveDataRunnable = new SendWaveDataRunnable();
 
 
@@ -335,8 +336,7 @@ public class MainViewModel extends ViewModel {
                 mutableIsDecoding.postValue(false);//解码的状态，会触发频谱图中的标记动作
 
 
-                getQTHRunnable.messages = messages;
-                getQTHThreadPool.execute(getQTHRunnable);//用线程池的方式查询归属地
+                getQTHThreadPool.execute(new GetQTHRunnable(MainViewModel.this, messages));//用线程池的方式查询归属地
 
                 //此变量也是告诉消息列表变化的
                 mutable_Decoded_Counter.postValue(
@@ -636,7 +636,7 @@ public class MainViewModel extends ViewModel {
         baseRig.setUsbModeToRig();//设置上边带
 
         //此处延迟1秒发送第二个指令，是防止协谷X6100断开连接的问题
-        new Handler().postDelayed(new Runnable() {
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
                 baseRig.setFreq(GeneralVariables.band);//设置频率
@@ -692,7 +692,7 @@ public class MainViewModel extends ViewModel {
         connector.connect();
 
         //晚1秒钟设置模式，防止有的电台反应不过来
-        new Handler().postDelayed(new Runnable() {
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override
             public void run() {
                 setOperationBand();//设置载波频率
@@ -713,7 +713,7 @@ public class MainViewModel extends ViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(connector);
 
-        new Handler().postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
                 setOperationBand();//设置载波频率
@@ -757,7 +757,7 @@ public class MainViewModel extends ViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(iComWifiConnector);
 
-        new Handler().postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {//蓝牙连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
                 setOperationBand();//设置载波频率
@@ -793,7 +793,7 @@ public class MainViewModel extends ViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(flexConnector);
 //
-        new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
                 setOperationBand();//设置载波频率
@@ -841,7 +841,7 @@ public class MainViewModel extends ViewModel {
         baseRig.setOnRigStateChanged(onRigStateChanged);
         baseRig.setConnector(xieguConnector);
 
-        new Handler().postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {//连接是需要时间的，等2秒再设置频率
             @Override
             public void run() {
                 setOperationBand();//设置载波频率
@@ -1052,7 +1052,9 @@ public class MainViewModel extends ViewModel {
      */
     @SuppressLint("MissingPermission")
     public boolean isBTConnected() {
-        BluetoothAdapter blueAdapter = BluetoothAdapter.getDefaultAdapter();
+        BluetoothManager bluetoothManager = (BluetoothManager) GeneralVariables.getMainContext()
+                .getSystemService(Context.BLUETOOTH_SERVICE);
+        BluetoothAdapter blueAdapter = bluetoothManager != null ? bluetoothManager.getAdapter() : null;
         if (blueAdapter == null) return false;
 
         //蓝牙头戴式耳机，支持语音输入输出
@@ -1062,19 +1064,22 @@ public class MainViewModel extends ViewModel {
     }
 
     private static class GetQTHRunnable implements Runnable {
-        MainViewModel mainViewModel;
-        ArrayList<Ft8Message> messages;
+        private final MainViewModel mainViewModel;
+        private final ArrayList<Ft8Message> messages;
 
-        public GetQTHRunnable(MainViewModel mainViewModel) {
+        public GetQTHRunnable(MainViewModel mainViewModel, ArrayList<Ft8Message> messages) {
             this.mainViewModel = mainViewModel;
+            this.messages = messages;
         }
 
 
         @Override
         public void run() {
-            CallsignDatabase.getMessagesLocation(
-                    GeneralVariables.callsignDatabase.getDb(), messages);
-            mainViewModel.mutableFt8MessageList.postValue(mainViewModel.ft8Messages);
+            if (GeneralVariables.callsignDatabase != null) {
+                CallsignDatabase.getMessagesLocation(
+                        GeneralVariables.callsignDatabase.getDb(), messages);
+                mainViewModel.mutableFt8MessageList.postValue(mainViewModel.ft8Messages);
+            }
         }
     }
 
