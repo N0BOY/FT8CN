@@ -27,6 +27,8 @@ import com.google.android.gms.maps.model.LatLng;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.TimeZone;
 
 public class Ft8Message {
     private static String TAG = "Ft8Message";
@@ -92,11 +94,13 @@ public class Ft8Message {
 
 
     @NonNull
-    @SuppressLint({"SimpleDateFormat", "DefaultLocale"})
+    @SuppressLint({"DefaultLocale"})
     @Override
     public String toString() {
+        SimpleDateFormat sdf = new SimpleDateFormat("HHmmss", Locale.US);
+        sdf.setTimeZone(TimeZone.getTimeZone("GMT"));
         return String.format("%s %d %+4.2f %4.0f  ~  %s Hash : %#06X",
-                new SimpleDateFormat("HHmmss").format(utcTime),
+                sdf.format(utcTime),
                 snr, time_sec, freq_hz, getMessageText(), messageHash);
     }
 

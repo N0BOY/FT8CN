@@ -116,7 +116,7 @@ public class CableSerialPort {
             //试着把未知的设备加入到cdc驱动上
             driver = new CdcAcmSerialDriver(device);
         }
-        if (driver.getPorts().size() < portNum) {
+        if (driver.getPorts().size() <= portNum) {
             Log.e(TAG, "串口号不存在，无法打开。");
             return false;
         }
@@ -132,7 +132,7 @@ public class CableSerialPort {
     public boolean connect() {
         connected = false;
         if (!prepare()) {
-            //return false;
+            return false;
         }
         if (driver == null) {
             if (onStateChanged!=null){
@@ -145,14 +145,16 @@ public class CableSerialPort {
             usbPermission = UsbPermission.Requested;
 
             PendingIntent usbPermissionIntent;
+            Intent grantIntent = new Intent(INTENT_ACTION_GRANT_USB);
+            grantIntent.setPackage(context.getPackageName());
 
             //在android12 开始，增加了PendingIntent.FLAG_MUTABLE保护机制，所以要做版本判断
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 usbPermissionIntent = PendingIntent.getBroadcast(context, 0
-                        , new Intent(INTENT_ACTION_GRANT_USB), PendingIntent.FLAG_MUTABLE);
+                        , grantIntent, PendingIntent.FLAG_MUTABLE);
             } else {
                 usbPermissionIntent = PendingIntent.getBroadcast(context, 0
-                        , new Intent(INTENT_ACTION_GRANT_USB), 0);
+                        , grantIntent, 0);
             }
 
 

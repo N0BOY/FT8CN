@@ -5,6 +5,22 @@ Run FT8 natively on Android
 
 Check [Releases](https://github.com/N0BOY/FT8CN/releases) to download the latest apk file.
 
+## Build & Requirements
+- **Android Gradle Plugin:** `8.7.3` | **Gradle:** `8.11.1`
+- **SDK:** `minSdk 23`, `compileSdk 35`, `targetSdk 35`
+- **JDK:** 17 or 21
+- **Build Debug APK:**
+  ```bash
+  cd ft8cn
+  ./gradlew assembleDebug
+  ```
+
+## Recent Updates (2026-12-16)
+- **AIOC Adapter Support:** Added USB CDC-ACM recognition (`0x1209:0x7388`) in `UsbId`, `CdcAcmSerialDriver`, and `device_filter.xml` for **DTR** PTT (`DTR=1, RTS=0`) alongside USB audio.
+- **Bug & Stability Fixes:** Fixed QRZ ADIF upload URL/encoding and HTTP timeouts (`ThirdPartyService`), USB serial port bounds & `PendingIntent` package (`CableSerialPort`), `AudioRecord` initialization/read/release handling (`MicRecorder`), `LogHttpServer` route bounds & `/CONFIG` secret masking, `FT8SignalListener` / `MainViewModel` decode/QTH race conditions, and `UtcTimer` NTP RTT calculation & GMT formatting.
+- **Android 14–16 & UI Polish:** Upgraded Gradle/AGP/`targetSdk 35`, added `ContextCompat.RECEIVER_EXPORTED`, `BluetoothManager`, edge-to-edge `WindowInsets`, and fixed Settings `FloatView` overlap and clipped input hints.
+- See [ft8cn/20261216_update.md](ft8cn/20261216_update.md) for the full code audit and action plan.
+
 ```
 免责声明：
    FT8CN旨在研究的目的，学习如何对FT8信号进行解码、发射等操作，不对使用者操作本APP所产生的后果负责。

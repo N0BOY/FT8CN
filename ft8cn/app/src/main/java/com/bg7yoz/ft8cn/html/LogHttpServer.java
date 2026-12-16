@@ -112,7 +112,11 @@ public class LogHttpServer extends NanoHTTPD {
         } else if (uri.equalsIgnoreCase("SHOWALLQSL")) {
             msg = HTML_STRING(showAllQSL());
         } else if (uri.equalsIgnoreCase("SHOWQSL")) {
-            msg = HTML_STRING(showQSLByMonth(uriList[2]));
+            if (uriList.length >= 3) {
+                msg = HTML_STRING(showQSLByMonth(uriList[2]));
+            } else {
+                msg = HTML_STRING(showQSLTable());
+            }
         } else if (uri.equalsIgnoreCase("DELQSLCALLSIGN")) {//删除通联过的呼号
             if (uriList.length >= 3) {
                 deleteQSLCallSign(uriList[2].replace("_", "/"));
@@ -132,20 +136,22 @@ public class LogHttpServer extends NanoHTTPD {
             } else if (uri.equalsIgnoreCase("DOWNQSL")) {
                 if (uriList.length >= 3) {
                     msg = downQSLByMonth(uriList[2], true);
+                    response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
+                    response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
                 } else {
                     msg = HtmlContext.DEFAULT_HTML();
+                    response = newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/html", msg);
                 }
-                response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
-                response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
 
             } else if (uri.equalsIgnoreCase("DOWNQSLNOQSL")) {
                 if (uriList.length >= 3) {
                     msg = downQSLByMonth(uriList[2], false);
+                    response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
+                    response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
                 } else {
                     msg = HtmlContext.DEFAULT_HTML();
+                    response = newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/html", msg);
                 }
-                response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", msg);
-                response.addHeader("Content-Disposition", String.format("attachment;filename=log%s.adi", uriList[2]));
 
             } else {
                 response = newFixedLengthResponse(msg);
@@ -290,7 +296,7 @@ public class LogHttpServer extends NanoHTTPD {
      */
     private String getConfig() {
         Cursor cursor = mainViewModel.databaseOpr.getDb()
-                .rawQuery("select KeyName,Value from config", null);
+                .rawQuery("select KeyName, case when lower(KeyName) like '%key%' or lower(KeyName) like '%pass%' or lower(KeyName) like '%token%' or lower(KeyName) like '%secret%' then '******' else Value end as Value from config", null);
         return HtmlContext.ListTableContext(cursor, true, 4, false);
     }
 

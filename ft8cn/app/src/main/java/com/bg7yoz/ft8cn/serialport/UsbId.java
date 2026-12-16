@@ -88,6 +88,9 @@ public final class UsbId {
     public static final int ICOM_USB_SERIAL_CONTROL = 0x0018;
     public static final int XIEGU_X6100 = 0x55D2;//xiegu
 
+    public static final int VENDOR_AIOC = 0x1209;
+    public static final int AIOC_CDC = 0x7388;
+
     private UsbId() {
         throw new IllegalAccessError("Non-instantiable class");
     }

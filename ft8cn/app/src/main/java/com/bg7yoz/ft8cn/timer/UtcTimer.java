@@ -34,9 +34,9 @@ public class UtcTimer {
     private final OnUtcTimer onUtcTimer;
 
 
-    private long utc;
-    public static int delay = 0;//时钟总的延时，（毫秒）
-    private boolean running = false;//用来判断是否触发周期的动作
+    private volatile long utc;
+    public static volatile int delay = 0;//时钟总的延时，（毫秒）
+    private volatile boolean running = false;//用来判断是否触发周期的动作
 
     private final Timer secTimer = new Timer();
     private final Timer heartBeatTimer = new Timer();
@@ -220,6 +220,8 @@ public class UtcTimer {
     public void delete() {
         secTimer.cancel();
         heartBeatTimer.cancel();
+        cachedThreadPool.shutdownNow();
+        heartBeatThreadPool.shutdownNow();
     }
 
     /**
@@ -269,26 +271,34 @@ public class UtcTimer {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                NTPUDPClient timeClient = new NTPUDPClient();
-                InetAddress inetAddress = null;
-                TimeInfo timeInfo = null;
-                try {
-                    inetAddress = InetAddress.getByName("time.windows.com");
-                    timeInfo = timeClient.getTime(inetAddress);
-                    long serverTime = timeInfo.getMessage().getTransmitTimeStamp().getTime();
-                    int trueDelay = (int) ((serverTime - System.currentTimeMillis()));
-                    UtcTimer.delay = trueDelay % 15000;//延迟的周期
-                    if (afterSyncTime != null) {
-                        afterSyncTime.doAfterSyncTimer(trueDelay);
-                    }
-                } catch (IOException e) {
-                    if (afterSyncTime != null) {
-                        afterSyncTime.syncFailed(e);
+                String[] ntpHosts = new String[]{"time.windows.com", "pool.ntp.org"};
+                IOException lastException = null;
+                for (String host : ntpHosts) {
+                    NTPUDPClient timeClient = new NTPUDPClient();
+                    timeClient.setDefaultTimeout(5000);
+                    try {
+                        timeClient.open();
+                        InetAddress inetAddress = InetAddress.getByName(host);
+                        TimeInfo timeInfo = timeClient.getTime(inetAddress);
+                        timeInfo.computeDetails();
+                        Long offsetVal = timeInfo.getOffset();
+                        int trueDelay = offsetVal != null
+                                ? offsetVal.intValue()
+                                : (int) (timeInfo.getMessage().getTransmitTimeStamp().getTime() - System.currentTimeMillis());
+                        UtcTimer.delay = trueDelay % 15000;//延迟的周期
+                        if (afterSyncTime != null) {
+                            afterSyncTime.doAfterSyncTimer(trueDelay);
+                        }
+                        return;
+                    } catch (IOException e) {
+                        lastException = e;
+                    } finally {
+                        timeClient.close();
                     }
                 }
-
-                //long localDeviceTime = timeInfo.getReturnTime();
-
+                if (afterSyncTime != null && lastException != null) {
+                    afterSyncTime.syncFailed(lastException);
+                }
             }
         }).start();
     }
